@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Is It Safe to Swim? — Spot the Hazard</title>
+<style>
+  :root{
+    --safe:#1fa055;
+    --unsafe:#d1483f;
+    --ink:#1c2b33;
+    --bg:#eef6f7;
+    --card:#ffffff;
+    --accent:#0f7a8c;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background:linear-gradient(180deg,#dff2f5 0%,var(--bg) 100%);
+    color:var(--ink);
+    padding:24px 16px 60px;
+  }
+  .wrap{max-width:980px;margin:0 auto;}
+  h1{
+    text-align:center;
+    font-size:1.9rem;
+    margin:0 0 4px;
+    color:var(--accent);
+  }
+  .subtitle{
+    text-align:center;
+    color:#4a5c63;
+    margin:0 0 20px;
+    font-size:1.02rem;
+  }
+  .card{
+    background:var(--card);
+    border-radius:16px;
+    box-shadow:0 6px 20px rgba(15,60,70,0.10);
+    padding:18px 20px;
+    margin-bottom:18px;
+  }
+  .instructions{
+    font-size:0.98rem;
+    line-height:1.5;
+  }
+  .instructions strong{color:var(--accent);}
+
+  .toolbar{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:center;
+    justify-content:center;
+  }
+  .mode-btn{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    border:2px solid transparent;
+    background:#f1f5f6;
+    border-radius:999px;
+    padding:10px 18px;
+    font-size:0.98rem;
+    font-weight:600;
+    cursor:pointer;
+    transition:all .15s ease;
+    color:var(--ink);
+  }
+  .mode-btn .dot{
+    width:14px;height:14px;border-radius:50%;
+    display:inline-block;
+  }
+  .mode-btn.safe .dot{background:var(--safe);}
+  .mode-btn.unsafe .dot{background:var(--unsafe);}
+  .mode-btn.active.safe{border-color:var(--safe); background:#e5f6ec; box-shadow:0 0 0 3px rgba(31,160,85,0.15);}
+  .mode-btn.active.unsafe{border-color:var(--unsafe); background:#fbe9e7; box-shadow:0 0 0 3px rgba(209,72,63,0.15);}
+
+  .util-btn{
+    border:none;
+    background:#e4edee;
+    color:var(--ink);
+    border-radius:999px;
+    padding:10px 16px;
+    font-size:0.92rem;
+    font-weight:600;
+    cursor:pointer;
+    transition:background .15s ease;
+  }
+  .util-btn:hover{background:#d5e3e5;}
+  .check-btn{
+    background:var(--accent);
+    color:#fff;
+  }
+  .check-btn:hover{background:#0c6474;}
+  .check-btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+  .stage-card{padding:12px;}
+  .stage{
+    position:relative;
+    width:100%;
+    line-height:0;
+    border-radius:12px;
+    overflow:hidden;
+    cursor:crosshair;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  .stage.locked{cursor:default;}
+  .stage img{
+    display:block;
+    width:100%;
+    height:auto;
+    pointer-events:none;
+    -webkit-user-drag:none;
+  }
+  .stage svg.overlay{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+  }
+  .hazard-poly{
+    fill:rgba(209,72,63,0.28);
+    stroke:#b3352c;
+    stroke-width:0.4;
+    stroke-dasharray:1.2 1;
+    opacity:0;
+    transition:opacity .5s ease;
+  }
+  .hazard-poly.show{opacity:1;}
+  .hazard-label{
+    fill:#5a140f;
+    font-size:2.6px;
+    font-weight:700;
+    opacity:0;
+    transition:opacity .5s ease;
+    paint-order:stroke;
+    stroke:#fff;
+    stroke-width:0.5;
+  }
+  .hazard-label.show{opacity:1;}
+
+  .marker{
+    position:absolute;
+    width:34px;
+    height:34px;
+    margin-left:-17px;
+    margin-top:-17px;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:16px;
+    color:#fff;
+    box-shadow:0 2px 6px rgba(0,0,0,0.35);
+    border:3px solid #fff;
+    cursor:pointer;
+    transition:transform .12s ease;
+  }
+  .marker:hover{transform:scale(1.12);}
+  .marker.safe{background:var(--safe);}
+  .marker.unsafe{background:var(--unsafe);}
+  .marker.locked{cursor:default;}
+  .marker.locked:hover{transform:none;}
+  .marker.correct{box-shadow:0 0 0 4px rgba(255,213,79,0.9), 0 2px 6px rgba(0,0,0,0.35);}
+  .marker.wrong{box-shadow:0 0 0 4px rgba(60,60,60,0.55), 0 2px 6px rgba(0,0,0,0.35);}
+  .marker .badge{
+    position:absolute;
+    bottom:-6px;
+    right:-6px;
+    width:18px;
+    height:18px;
+    border-radius:50%;
+    background:#fff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+    box-shadow:0 1px 3px rgba(0,0,0,0.3);
+  }
+
+  .legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:18px;
+    justify-content:center;
+    margin-top:14px;
+    font-size:0.9rem;
+    color:#4a5c63;
+  }
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .legend .swatch{width:14px;height:14px;border-radius:50%;display:inline-block;}
+
+  .result{
+    display:none;
+    margin-top:16px;
+    padding:14px 16px;
+    border-radius:12px;
+    background:#f5fbfa;
+    border:1px solid #d7ebe9;
+    font-size:0.98rem;
+    line-height:1.55;
+  }
+  .result.show{display:block;}
+  .result .score{
+    font-size:1.15rem;
+    font-weight:700;
+    color:var(--accent);
+    margin-bottom:6px;
+  }
+  .result .feedback-line{margin:2px 0;}
+  .result .ok{color:var(--safe);font-weight:600;}
+  .result .bad{color:var(--unsafe);font-weight:600;}
+
+  .footer-note{
+    text-align:center;
+    font-size:0.82rem;
+    color:#7d8b90;
+    margin-top:10px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Is It Safe to Swim?</h1>
+  <p class="subtitle">Look carefully at the beach below and mark the safe and unsafe places to swim.</p>
+
+  <div class="card instructions">
+    Choose <strong>Mark Safe</strong> or <strong>Mark Unsafe</strong> below, then click anywhere on the photo to
+    drop a marker. Place a few markers in different spots — think about wave patterns, water colour, and anything
+    else that looks out of the ordinary. Click a marker again to remove it. When you're happy with your answers,
+    press <strong>Check My Answers</strong> to see how you did.
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <button class="mode-btn safe active" data-mode="safe"><span class="dot"></span>Mark Safe</button>
+      <button class="mode-btn unsafe" data-mode="unsafe"><span class="dot"></span>Mark Unsafe</button>
+      <button class="util-btn" id="clearBtn">Clear All</button>
+      <button class="util-btn check-btn" id="checkBtn">Check My Answers</button>
+    </div>
+  </div>
+
+  <div class="card stage-card">
+    <div class="stage" id="stage">
+      <img id="beachImg" src="rip-image.png" alt="Aerial view of a beach with waves and a channel of water" draggable="false">
+      <svg class="overlay" id="overlay" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="legend">
+      <span><span class="swatch" style="background:var(--safe)"></span>Safe marker</span>
+      <span><span class="swatch" style="background:var(--unsafe)"></span>Unsafe marker</span>
+      <span><span class="swatch" style="background:rgba(209,72,63,0.5)"></span>Revealed hazard zone</span>
+    </div>
+    <div class="result" id="result">
+      <div class="score" id="scoreLine"></div>
+      <div id="feedbackLines"></div>
+    </div>
+  </div>
+
+  <p class="footer-note">Tip: rip currents often show up as a calmer, darker gap in an otherwise breaking line of waves.</p>
+</div>
+
+<script>
+(function(){
+  const stage = document.getElementById('stage');
+  const img = document.getElementById('beachImg');
+  const overlay = document.getElementById('overlay');
+  const clearBtn = document.getElementById('clearBtn');
+  const checkBtn = document.getElementById('checkBtn');
+  const resultBox = document.getElementById('result');
+  const scoreLine = document.getElementById('scoreLine');
+  const feedbackLines = document.getElementById('feedbackLines');
+  const modeBtns = document.querySelectorAll('.mode-btn');
+
+  let mode = 'safe';
+  let markers = [];   // {x, y, type, el}
+  let locked = false;
+
+  modeBtns.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      if(locked) return;
+      mode = btn.dataset.mode;
+      modeBtns.forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+
+  // Hazard zones defined in percentage coordinates (0-100) of the image.
+  const hazardZones = [
+    {
+      id:'rip',
+      label:'Rip current',
+      labelPos:[51,10],
+      points:[[44,0],[59,0],[57,20],[60,35],[63,48],[65,60],[60,68],[40,68],[35,60],[37,48],[40,35],[43,20]]
+    },
+    {
+      id:'rocksLeftUpper',
+      label:'Rocks',
+      labelPos:[8,22],
+      points:[[1,16],[17,16],[19,24],[15,32],[3,33],[0,26]]
+    },
+    {
+      id:'rocksLeftLower',
+      label:'Rocks',
+      labelPos:[12,50],
+      points:[[8,46],[19,46],[21,52],[17,57],[7,56],[5,51]]
+    },
+    {
+      id:'rocksRightUpper',
+      label:'Rocks',
+      labelPos:[90,22],
+      points:[[83,16],[99,16],[100,26],[97,33],[85,32],[81,24]]
+    },
+    {
+      id:'rocksRightLower',
+      label:'Rocks',
+      labelPos:[87,50],
+      points:[[81,46],[93,46],[95,51],[93,56],[83,57],[79,52]]
+    }
+  ];
+
+  function buildOverlay(){
+    overlay.innerHTML = '';
+    hazardZones.forEach(zone=>{
+      const poly = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      poly.setAttribute('points', zone.points.map(p=>p.join(',')).join(' '));
+      poly.setAttribute('class','hazard-poly');
+      poly.dataset.id = zone.id;
+      overlay.appendChild(poly);
+
+      const text = document.createElementNS('http://www.w3.org/2000/svg','text');
+      text.setAttribute('x', zone.labelPos[0]);
+      text.setAttribute('y', zone.labelPos[1]);
+      text.setAttribute('class','hazard-label');
+      text.dataset.id = zone.id;
+      text.setAttribute('text-anchor','middle');
+      text.textContent = zone.label;
+      overlay.appendChild(text);
+    });
+  }
+  buildOverlay();
+
+  function pointInPolygon(x, y, poly){
+    let inside = false;
+    for(let i=0, j=poly.length-1; i<poly.length; j=i++){
+      const xi=poly[i][0], yi=poly[i][1];
+      const xj=poly[j][0], yj=poly[j][1];
+      const intersect = ((yi>y)!==(yj>y)) && (x < (xj-xi)*(y-yi)/(yj-yi)+xi);
+      if(intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function isHazard(x,y){
+    return hazardZones.some(z=>pointInPolygon(x,y,z.points));
+  }
+
+  function placeMarker(xPct, yPct, type){
+    const el = document.createElement('div');
+    el.className = 'marker ' + type;
+    el.style.left = xPct + '%';
+    el.style.top = yPct + '%';
+    el.textContent = type === 'safe' ? '✓' : '!';
+    stage.appendChild(el);
+
+    const markerObj = {x:xPct, y:yPct, type, el};
+    el.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      if(locked) return;
+      el.remove();
+      markers = markers.filter(m=>m!==markerObj);
+    });
+    markers.push(markerObj);
+  }
+
+  stage.addEventListener('click', (e)=>{
+    if(locked) return;
+    const rect = img.getBoundingClientRect();
+    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+    if(xPct<0||xPct>100||yPct<0||yPct>100) return;
+    placeMarker(xPct, yPct, mode);
+  });
+
+  clearBtn.addEventListener('click', ()=>{
+    if(locked){ resetAll(); return; }
+    markers.forEach(m=>m.el.remove());
+    markers = [];
+  });
+
+  function resetAll(){
+    markers.forEach(m=>m.el.remove());
+    markers = [];
+    locked = false;
+    stage.classList.remove('locked');
+    overlay.querySelectorAll('.hazard-poly, .hazard-label').forEach(el=>el.classList.remove('show'));
+    resultBox.classList.remove('show');
+    checkBtn.textContent = 'Check My Answers';
+    clearBtn.textContent = 'Clear All';
+    checkBtn.disabled = false;
+  }
+
+  checkBtn.addEventListener('click', ()=>{
+    if(locked){
+      resetAll();
+      return;
+    }
+    if(markers.length === 0){
+      alert('Place at least one marker on the photo first.');
+      return;
+    }
+    locked = true;
+    stage.classList.add('locked');
+    checkBtn.textContent = 'Try Again';
+    clearBtn.textContent = 'Reset';
+
+    overlay.querySelectorAll('.hazard-poly, .hazard-label').forEach(el=>el.classList.add('show'));
+
+    let correctCount = 0;
+    markers.forEach(m=>{
+      const hazardous = isHazard(m.x, m.y);
+      const shouldBeUnsafe = hazardous;
+      const gotItRight = (m.type === 'unsafe') === shouldBeUnsafe;
+      m.el.classList.add('locked');
+      m.el.classList.add(gotItRight ? 'correct' : 'wrong');
+      const badge = document.createElement('div');
+      badge.className = 'badge';
+      badge.textContent = gotItRight ? '✓' : '✕';
+      m.el.appendChild(badge);
+      if(gotItRight) correctCount++;
+    });
+
+    const foundRip = markers.some(m=> m.type==='unsafe' && pointInPolygon(m.x, m.y, hazardZones[0].points));
+    const foundRocks = markers.some(m=> m.type==='unsafe' && hazardZones.slice(1).some(z=>pointInPolygon(m.x,m.y,z.points)));
+
+    scoreLine.textContent = `You correctly identified ${correctCount} out of ${markers.length} marker${markers.length===1?'':'s'}.`;
+
+    const lines = [];
+    lines.push(foundRip
+      ? '<div class="feedback-line ok">✔ You spotted the rip current — the calmer, darker channel with a gap in the breaking waves.</div>'
+      : '<div class="feedback-line bad">✘ You missed the rip current. Look for the gap in the breaking waves and the darker channel of water flowing straight out to sea.</div>');
+    lines.push(foundRocks
+      ? '<div class="feedback-line ok">✔ You also flagged the rocky areas — waves breaking over rocks are a hazard too.</div>'
+      : '<div class="feedback-line bad">✘ Don\'t forget the rocky patches near the shore — they\'re dangerous for swimming too.</div>');
+
+    feedbackLines.innerHTML = lines.join('');
+    resultBox.classList.add('show');
+  });
+})();
+</script>
+</body>
+</html>
